@@ -1,0 +1,67 @@
+name: Ticket Price Monitor
+
+on:
+  schedule:
+    - cron: '0 9 * * *'
+    - cron: '0 18 * * *'
+  
+  workflow_dispatch:
+
+jobs:
+  check-prices:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install Chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+      
+      - name: Install ChromeDriver
+        uses: nanasess/setup-chromedriver@v2
+      
+      - name: Install Python dependencies
+        run: |
+          pip install -r requirements.txt
+      
+      - name: Download price database
+        uses: actions/download-artifact@v4
+        with:
+          name: price-database
+          path: .
+        continue-on-error: true
+      
+      - name: Run price checker
+        env:
+          EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+          EMAIL_RECIPIENT: ${{ secrets.EMAIL_RECIPIENT }}
+          DB_PATH: prices.db
+          GITHUB_ACTIONS: true
+        run: |
+          python scraper.py
+      
+      - name: Upload price database
+        uses: actions/upload-artifact@v4
+        with:
+          name: price-database
+          path: prices.db
+          retention-days: 90
+      
+      - name: Upload debug screenshot
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: debug-screenshot-${{ github.run_number }}
+          path: |
+            debug_screenshot.png
+            debug_page.html
+          retention-days: 7
